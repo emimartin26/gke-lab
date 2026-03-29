@@ -59,6 +59,17 @@ resource "google_container_cluster" "primary" {
     http_load_balancing {
       disabled = false  # creates GCP load balancers from Ingress resources
     }
+    gcp_filestore_csi_driver_config {
+      enabled = false
+    }
+    gcs_fuse_csi_driver_config {
+      enabled = false
+    }
+  }
+
+  # Secret Manager CSI Driver (top-level block, not inside addons_config)
+  secret_manager_config {
+    enabled = true  # installs Secrets Store CSI Driver + GCP provider
   }
 
   deletion_protection = false
