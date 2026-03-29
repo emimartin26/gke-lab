@@ -15,22 +15,12 @@ resource "google_project_iam_member" "gke_nodes" {
   member  = "serviceAccount:${google_service_account.gke_nodes.email}"
 }
 
-
 #------------------------------------------------------
-# Workload Identity
-# Allows pods to authenticate to GCP APIs via a GSA
-# without hardcoded credentials.
-#
-# Usage (in-cluster):
-#   kubectl annotate serviceaccount default \
-#     iam.gke.io/gcp-service-account=$(tofu output -raw wi_gsa_email)
+# Workload Identity Federation (acceso directo)
+# Pods authenticate to GCP APIs as IAM principals
+# without intermediate GSAs or service account keys.
 #------------------------------------------------------
-resource "google_service_account" "wi_gsa" {
-  account_id   = "${var.cluster_name}-wi-gsa"
-  display_name = "Workload Identity GSA"
-}
-
-resource "google_project_iam_member" "wi_gsa" {
+resource "google_project_iam_member" "wi_federation" {
   for_each = toset([
     "roles/cloudtrace.agent",
     "roles/monitoring.metricWriter",
@@ -39,12 +29,5 @@ resource "google_project_iam_member" "wi_gsa" {
 
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.wi_gsa.email}"
-}
-
-# Allows the KSA default/default to impersonate this GSA
-resource "google_service_account_iam_member" "wi_binding" {
-  service_account_id = google_service_account.wi_gsa.name
-  role               = "roles/iam.workloadIdentityUser"
-  member             = "serviceAccount:${var.project_id}.svc.id.goog[default/default]"
+  member  = "principal://iam.googleapis.com/projects/${data.google_project.this.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/default/sa/default"
 }
